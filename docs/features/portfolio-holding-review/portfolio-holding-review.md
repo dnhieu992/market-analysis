@@ -1,4 +1,9 @@
 ## Description
+> **STOPPED 2026-12-02** at the trader's request: `portfolio-review.timer` (the daily Claude
+> holding review pushed to Telegram) is disabled on the server (`systemctl disable --now
+> portfolio-review.timer`). No more daily analysis or Telegram report; past `holding_reviews` rows
+> still display. Re-enable with `systemctl enable --now portfolio-review.timer`.
+
 The daily Claude portfolio review (00:00 UTC) shown inside the app instead of only in Telegram:
 a verdict badge next to every coin in the Holdings table, and the full analysis — reasoning,
 D1 metrics, buy/sell zones, plus the day-by-day history — on the coin detail page.

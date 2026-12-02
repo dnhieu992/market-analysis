@@ -14,7 +14,10 @@ import { renderMarkdown } from '@web/shared/lib/markdown';
  */
 
 const METHOD_MD = `
-Mỗi sáng **07:30 (giờ VN)** một phiên Claude tự động sinh một bản phân tích BTC + vĩ mô rồi lưu vào
+> **Đã dừng từ 02/12/2026:** phiên Claude tự động không còn chạy và không gửi Telegram nữa. Các bản
+> 🤖 Claude cũ vẫn được giữ lại; phần dưới mô tả cách chúng đã được tạo.
+
+Trước đây, mỗi sáng **07:30 (giờ VN)** một phiên Claude tự động sinh một bản phân tích BTC + vĩ mô rồi lưu vào
 đúng ngày trên trang này, đánh dấu **🤖 Claude**. Bạn đọc lại, chỉnh sửa và bấm **Cập nhật** —
 sau khi lưu nó chuyển thành **✍️ Bạn**. Dưới đây là cách bản phân tích đó được dựng.
 

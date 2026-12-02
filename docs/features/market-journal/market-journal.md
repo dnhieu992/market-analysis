@@ -1,4 +1,8 @@
 ## Description
+> **STOPPED 2026-12-02** at the trader's request: `market-journal.timer` is disabled on the server
+> (`systemctl disable --now market-journal.timer`). No new 🤖 Claude entries are written; existing
+> LLM entries stay. Re-enable with `systemctl enable --now market-journal.timer`.
+
 _Daily macro market analysis (BTC price action + BTC.D / USDT.D / ETH.D dominance + TOTAL/2/3
 regime) generated automatically by a headless Claude Code session and written into the `/journal`
 database as a draft entry. The entry is tagged **author = LLM**; the moment the trader edits and
