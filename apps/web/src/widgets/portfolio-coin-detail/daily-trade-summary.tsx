@@ -61,40 +61,31 @@ function formatDay(d: Date): string {
   return d.toLocaleDateString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-export function DayFilterBar({ value, now, onChange }: { value: DayFilter; now: Date | null; onChange: (day: DayFilter) => void }) {
+/**
+ * Hôm nay / Hôm qua chips, styled and behaving like the Buy | Sell chips: clicking the active
+ * chip clears the filter (back to all days). Rendered inside `.tx-filter-chips`.
+ */
+export function DayFilterChips({ value, now, onChange }: { value: DayFilter; now: Date | null; onChange: (day: DayFilter) => void }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', padding: '0.25rem 0 0' }}>
-      {(Object.keys(DAY_FILTER_LABELS) as DayFilter[]).map((day) => {
+    <>
+      {(['today', 'yesterday'] as const).map((day) => {
         const active = value === day;
         return (
           <button
             key={day}
             type="button"
+            className={`tx-filter-chip tx-filter-chip--day${active ? '' : ' tx-filter-chip--off'}`}
             aria-pressed={active}
             // Day boundaries need the browser clock/timezone, so wait for `now` on mount.
-            disabled={day !== 'all' && now == null}
-            onClick={() => onChange(day)}
-            style={{
-              padding: '0.3rem 0.85rem',
-              borderRadius: 999,
-              fontSize: '0.8rem',
-              cursor: 'pointer',
-              border: '1px solid var(--border)',
-              background: active ? 'var(--border)' : 'transparent',
-              color: active ? 'inherit' : 'var(--muted)',
-              fontWeight: active ? 600 : 500,
-            }}
+            disabled={now == null}
+            title={now != null ? formatDay(localDayRange(now, day).start) : undefined}
+            onClick={() => onChange(active ? 'all' : day)}
           >
             {DAY_FILTER_LABELS[day]}
           </button>
         );
       })}
-      {value !== 'all' && now != null && (
-        <span style={{ fontSize: '0.78rem', color: 'var(--muted)', marginLeft: '0.25rem' }}>
-          {formatDay(localDayRange(now, value).start)}
-        </span>
-      )}
-    </div>
+    </>
   );
 }
 
@@ -128,10 +119,10 @@ function TotalCard({ label, color, side, coinId }: { label: string; color: strin
 export function TradeTotalsCards({ transactions, coinId }: { transactions: CoinTransaction[]; coinId: string }) {
   const { buy, sell } = summarizeSides(transactions);
   return (
-    <div className="pc-day-totals">
+    <>
       <TotalCard label="Total Buy" color="#22c55e" side={buy} coinId={coinId} />
       <TotalCard label="Total Sell" color="#ef4444" side={sell} coinId={coinId} />
-    </div>
+    </>
   );
 }
 
@@ -201,9 +192,9 @@ function BuyDayCard({ label, day, coinId }: { label: string; day: BuyDay | null;
 export function BuyDayExtremesCards({ transactions, coinId }: { transactions: CoinTransaction[]; coinId: string }) {
   const { most, least } = buyDayExtremes(transactions);
   return (
-    <div className="pc-day-totals">
+    <>
       <BuyDayCard label="Ngày mua nhiều nhất" day={most} coinId={coinId} />
       <BuyDayCard label="Ngày mua ít nhất" day={least} coinId={coinId} />
-    </div>
+    </>
   );
 }

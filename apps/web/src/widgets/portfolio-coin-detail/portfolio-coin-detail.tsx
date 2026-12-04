@@ -10,7 +10,7 @@ import { isTransferTransaction } from '@web/shared/lib/transfer';
 import type { CoinTransaction, Holding, Portfolio } from '@web/shared/api/types';
 import { ChartIcon } from '@web/widgets/bitget/chart-icon';
 import { SetupChartDialog, FULL_CHART_TIMEFRAMES } from '@web/widgets/bitget/setup-chart-dialog';
-import { BuyDayExtremesCards, DayFilterBar, TradeTotalsCards, filterByDay, type DayFilter } from './daily-trade-summary';
+import { BuyDayExtremesCards, DayFilterChips, TradeTotalsCards, filterByDay, type DayFilter } from './daily-trade-summary';
 import { CoinChatDrawer } from '@web/widgets/coin-chat-drawer/coin-chat-drawer';
 import { CoinHistoryModal, currentCycleTransactions } from '@web/widgets/coin-history/coin-history-modal';
 
@@ -542,13 +542,13 @@ export function PortfolioCoinDetail({ portfolioId, coinId, holding, transactions
         )}
       </div>
 
-      {/* Biggest / smallest buy day of the current cycle — independent of the day filter.
-          Waits for mount: days are grouped in the browser's local timezone. */}
-      {now != null && <BuyDayExtremesCards transactions={cycleTransactions} coinId={coinId} />}
-
-      {/* Day filter (Tất cả / Hôm nay / Hôm qua, local time) — drives the totals cards (current cycle only) and the table */}
-      <DayFilterBar value={dayFilter} now={now} onChange={changeDayFilter} />
-      <TradeTotalsCards transactions={cycleDayTransactions} coinId={coinId} />
+      {/* One row, current cycle only: Total Buy / Total Sell follow the Hôm nay / Hôm qua chips;
+          the biggest / smallest buy day cards ignore them. Buy-day cards wait for mount because
+          days are grouped in the browser's local timezone. */}
+      <div className="pc-day-totals">
+        <TradeTotalsCards transactions={cycleDayTransactions} coinId={coinId} />
+        {now != null && <BuyDayExtremesCards transactions={cycleTransactions} coinId={coinId} />}
+      </div>
 
       {/* Transactions */}
       <article className="panel">
@@ -576,6 +576,8 @@ export function PortfolioCoinDetail({ portfolioId, coinId, holding, transactions
             >
               Sell
             </button>
+            <span className="tx-filter-chips__sep" aria-hidden="true" />
+            <DayFilterChips value={dayFilter} now={now} onChange={changeDayFilter} />
           </div>
         </div>
 
