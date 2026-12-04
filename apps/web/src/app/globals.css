@@ -3575,6 +3575,9 @@ a {
 .pc-stat-grid__span2 {
   grid-column: span 2;
 }
+.pc-stat-grid__full {
+  grid-column: 1 / -1;
+}
 @media (min-width: 860px) {
   /* 4 stat cards + 1 double-width card = 6 columns, all on one row. */
   .pc-stat-grid {
