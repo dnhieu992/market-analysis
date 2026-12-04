@@ -10,7 +10,6 @@ import { isTransferTransaction } from '@web/shared/lib/transfer';
 import type { CoinTransaction, Holding, Portfolio } from '@web/shared/api/types';
 import { ChartIcon } from '@web/widgets/bitget/chart-icon';
 import { SetupChartDialog, FULL_CHART_TIMEFRAMES } from '@web/widgets/bitget/setup-chart-dialog';
-import { HoldingReviewPanel } from './holding-review-panel';
 import { DailyTradeSummaryCard } from './daily-trade-summary';
 import { CoinChatDrawer } from '@web/widgets/coin-chat-drawer/coin-chat-drawer';
 import { CoinHistoryModal } from '@web/widgets/coin-history/coin-history-modal';
@@ -527,9 +526,6 @@ export function PortfolioCoinDetail({ portfolioId, coinId, holding, transactions
         {/* Buy / sell totals for today or yesterday (local time) — full row under the stat cards */}
         <DailyTradeSummaryCard transactions={transactions} coinId={coinId} />
       </div>
-
-      {/* Daily Claude review — renders nothing until the cron has covered this coin */}
-      <HoldingReviewPanel portfolioId={portfolioId} coinId={coinId} />
 
       {/* Transactions */}
       <article className="panel">

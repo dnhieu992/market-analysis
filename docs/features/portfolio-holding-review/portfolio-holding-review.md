@@ -1,4 +1,8 @@
 ## Description
+> **REMOVED FROM COIN PAGE 2026-12-04** at the trader's request: the "Đánh giá của Claude"
+> panel (`HoldingReviewPanel`) on `/portfolio/[id]/[coinId]` was deleted. The verdict badges in
+> the Holdings table on `/portfolio/[id]` are unchanged.
+>
 > **STOPPED 2026-12-02** at the trader's request: `portfolio-review.timer` (the daily Claude
 > holding review pushed to Telegram) is disabled on the server (`systemctl disable --now
 > portfolio-review.timer`). No more daily analysis or Telegram report; past `holding_reviews` rows
