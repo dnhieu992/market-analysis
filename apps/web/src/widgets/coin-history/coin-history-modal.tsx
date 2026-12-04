@@ -84,6 +84,32 @@ export function buildCyclesForCoin(transactions: CoinTransaction[]): Cycle[] {
   return cycles.reverse();
 }
 
+/**
+ * Transactions belonging to the current, still-open cycle — same replay rules as
+ * `buildCyclesForCoin` (chronological, a cycle closes when the held amount drops to zero),
+ * so it always matches the open row in the History dialog. Empty when the position is closed.
+ */
+export function currentCycleTransactions<T extends CoinTransaction>(transactions: T[]): T[] {
+  const sorted = [...transactions]
+    .filter((tx) => !tx.deletedAt)
+    .sort((a, b) => new Date(a.transactedAt).getTime() - new Date(b.transactedAt).getTime());
+
+  let amount = 0;
+  let started = false;
+  let cycleStart = 0; // index in `sorted` right after the last closed cycle
+  sorted.forEach((tx, i) => {
+    if (!started && tx.type === 'buy') started = true;
+    amount += tx.type === 'buy' ? tx.amount : -tx.amount;
+    if (started && amount <= ZERO_EPSILON) {
+      amount = 0;
+      started = false;
+      cycleStart = i + 1;
+    }
+  });
+
+  return started && amount > ZERO_EPSILON ? sorted.slice(cycleStart) : [];
+}
+
 function formatUsd(value: number): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(value);
 }

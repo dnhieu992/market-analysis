@@ -12,7 +12,7 @@ import { ChartIcon } from '@web/widgets/bitget/chart-icon';
 import { SetupChartDialog, FULL_CHART_TIMEFRAMES } from '@web/widgets/bitget/setup-chart-dialog';
 import { DayFilterBar, TradeTotalsCards, filterByDay, type DayFilter } from './daily-trade-summary';
 import { CoinChatDrawer } from '@web/widgets/coin-chat-drawer/coin-chat-drawer';
-import { CoinHistoryModal } from '@web/widgets/coin-history/coin-history-modal';
+import { CoinHistoryModal, currentCycleTransactions } from '@web/widgets/coin-history/coin-history-modal';
 
 type PortfolioCoinDetailProps = Readonly<{
   portfolioId: string;
@@ -386,6 +386,8 @@ export function PortfolioCoinDetail({ portfolioId, coinId, holding, transactions
   }
 
   const dayTransactions = filterByDay(transactions, dayFilter, now);
+  // Totals cards only count the current open cycle — closed cycles live in History.
+  const cycleDayTransactions = filterByDay(currentCycleTransactions(transactions), dayFilter, now);
   const filteredTransactions = typeFilter === 'all'
     ? dayTransactions
     : dayTransactions.filter((tx) => tx.type === typeFilter);
@@ -539,9 +541,9 @@ export function PortfolioCoinDetail({ portfolioId, coinId, holding, transactions
         )}
       </div>
 
-      {/* Day filter (Tất cả / Hôm nay / Hôm qua, local time) — drives the totals cards and the table */}
+      {/* Day filter (Tất cả / Hôm nay / Hôm qua, local time) — drives the totals cards (current cycle only) and the table */}
       <DayFilterBar value={dayFilter} now={now} onChange={changeDayFilter} />
-      <TradeTotalsCards transactions={dayTransactions} coinId={coinId} />
+      <TradeTotalsCards transactions={cycleDayTransactions} coinId={coinId} />
 
       {/* Transactions */}
       <article className="panel">
