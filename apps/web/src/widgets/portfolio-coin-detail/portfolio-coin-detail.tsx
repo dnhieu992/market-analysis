@@ -10,7 +10,7 @@ import { isTransferTransaction } from '@web/shared/lib/transfer';
 import type { CoinTransaction, Holding, Portfolio } from '@web/shared/api/types';
 import { ChartIcon } from '@web/widgets/bitget/chart-icon';
 import { SetupChartDialog, FULL_CHART_TIMEFRAMES } from '@web/widgets/bitget/setup-chart-dialog';
-import { DailyTradeSummaryCard } from './daily-trade-summary';
+import { DayFilterBar, TradeTotalsCards, filterByDay, type DayFilter } from './daily-trade-summary';
 import { CoinChatDrawer } from '@web/widgets/coin-chat-drawer/coin-chat-drawer';
 import { CoinHistoryModal } from '@web/widgets/coin-history/coin-history-modal';
 
@@ -363,6 +363,20 @@ export function PortfolioCoinDetail({ portfolioId, coinId, holding, transactions
   const [editTx, setEditTx] = useState<CoinTransaction | null>(null);
   const [page, setPage] = useState(1);
   const [typeFilter, setTypeFilter] = useState<'all' | 'buy' | 'sell'>('all');
+  const [dayFilter, setDayFilter] = useState<DayFilter>('all');
+  // Set on mount (not during SSR): today/yesterday follow the browser's local timezone.
+  // Ticks every minute so the day rolls over at local midnight without a reload.
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    setNow(new Date());
+    const id = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
+  function changeDayFilter(day: DayFilter) {
+    setDayFilter(day);
+    setPage(1);
+  }
   const [isPending, startTransition] = useTransition();
 
   // Toggle a type chip: clicking the active one clears the filter (back to all).
@@ -371,9 +385,10 @@ export function PortfolioCoinDetail({ portfolioId, coinId, holding, transactions
     setPage(1);
   }
 
+  const dayTransactions = filterByDay(transactions, dayFilter, now);
   const filteredTransactions = typeFilter === 'all'
-    ? transactions
-    : transactions.filter((tx) => tx.type === typeFilter);
+    ? dayTransactions
+    : dayTransactions.filter((tx) => tx.type === typeFilter);
   const totalTx = filteredTransactions.length;
   const totalPages = Math.max(1, Math.ceil(totalTx / TX_PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -522,10 +537,11 @@ export function PortfolioCoinDetail({ portfolioId, coinId, holding, transactions
             </div>
           </div>
         )}
-
-        {/* Buy / sell totals for today or yesterday (local time) — full row under the stat cards */}
-        <DailyTradeSummaryCard transactions={transactions} coinId={coinId} />
       </div>
+
+      {/* Day filter (Tất cả / Hôm nay / Hôm qua, local time) — drives the totals cards and the table */}
+      <DayFilterBar value={dayFilter} now={now} onChange={changeDayFilter} />
+      <TradeTotalsCards transactions={dayTransactions} coinId={coinId} />
 
       {/* Transactions */}
       <article className="panel">
@@ -633,7 +649,9 @@ export function PortfolioCoinDetail({ portfolioId, coinId, holding, transactions
           </div>
         ) : (
           <p className="tt-muted" style={{ padding: '1rem' }}>
-            {typeFilter === 'all' ? 'No transactions yet.' : `No ${typeFilter} transactions.`}
+            {dayFilter !== 'all'
+              ? `No ${typeFilter === 'all' ? '' : `${typeFilter} `}transactions ${dayFilter === 'today' ? 'today' : 'yesterday'}.`
+              : typeFilter === 'all' ? 'No transactions yet.' : `No ${typeFilter} transactions.`}
           </p>
         )}
 

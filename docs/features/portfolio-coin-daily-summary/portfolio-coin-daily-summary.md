@@ -1,33 +1,36 @@
 ## Description
-A daily buy/sell summary card on the portfolio coin detail page (`/portfolio/[id]/[coinId]`).
-A toggle switches between **Hôm nay** (today) and **Hôm qua** (yesterday), where a day is a
-calendar day in the **browser's local timezone**. For each day it shows, per side (Đã mua / Đã
-bán): number of orders, USD value, quantity and the volume-weighted average price (Giá TB),
-plus the net flow (mua − bán).
+A day filter on the portfolio coin detail page (`/portfolio/[id]/[coinId]`) — **Tất cả / Hôm nay
+/ Hôm qua**, where a day is a calendar day in the **browser's local timezone** — that drives both:
+1. Two cards, **Total Buy** and **Total Sell**: number of orders, USD value, quantity and the
+   volume-weighted **Avg price** for the selected day.
+2. The Transactions table below (combined with the existing Buy/Sell type chips).
+
+The top stat cards (Quantity, Avg. buy price, Basic Cost, Total P&L, Sold vs Remaining) are
+position-level and are **not** filtered.
 
 ## Main Flow
-1. The coin detail page already passes the full, unfiltered transaction history for the coin
-   (`transactions: CoinTransaction[]`) to `PortfolioCoinDetail`.
-2. `DailyTradeSummaryCard` sets `now` on mount (refreshed every 60s) and the selected day
-   (default `today`).
-3. `localDayRange(now, day)` builds `[start, end)` from local midnight to the next local
-   midnight (yesterday = shifted back one day).
-4. `summarizeDay()` keeps transactions with `transactedAt` in that range and sums per side
-   `count`, `amount`, `value` (`totalValue`, falling back to `price × amount`);
-   `avgPrice = value / amount` (`null` when no trades on that side).
-5. The card spans the full width of `.pc-stat-grid` (`.pc-stat-grid__full`) on its own row
-   under the existing stat cards, showing the selected date next to the toggle.
+1. The page passes the full, unfiltered transaction history (`transactions`) to `PortfolioCoinDetail`.
+2. `PortfolioCoinDetail` holds `dayFilter` (default `'all'`) and `now` (set on mount, refreshed
+   every 60s).
+3. `filterByDay(transactions, dayFilter, now)` → `dayTransactions`, using `localDayRange()`
+   (`[local midnight, next local midnight)`; yesterday = shifted back one day).
+4. `TradeTotalsCards` renders Total Buy / Total Sell from `summarizeSides(dayTransactions)`;
+   `avgPrice = value / amount` (`null` → "—").
+5. The table applies the type chip on top of `dayTransactions`; changing either filter resets
+   pagination to page 1.
 
 ## Edge Cases
-- **No trades that day** — card still shows 0 lệnh / $0.00 and Giá TB "—".
-- **Transfer legs** (`[transfer]` note prefix) are excluded — not trades.
-- **Timezone** — computed client-side only (`now` is null during SSR, so the card renders after
-  mount); the day boundaries follow whatever timezone the viewing browser is set to.
-- **Midnight rollover** — the 60s tick moves "Hôm nay"/"Hôm qua" to the new day without a reload.
-- **DST** — boundaries are built with the `Date(y, m, d)` constructor, so 23h/25h days are handled.
+- **No trades that day** — cards show 0 lệnh / $0.00 / Avg price "—"; table shows
+  "No transactions today/yesterday." (or "No buy/sell transactions …" with a type chip on).
+- **Transfer legs** (`[transfer]` note prefix) are excluded from the totals (not trades) but still
+  listed in the table.
+- **SSR / timezone** — `now` is null during SSR, so the Hôm nay / Hôm qua chips are disabled until
+  mount; `'all'` renders identically on server and client.
+- **Midnight rollover** — the 60s tick moves Hôm nay / Hôm qua to the new day without a reload.
+- **DST** — boundaries built with `new Date(y, m, d)`, so 23h/25h days are handled.
 
 ## Related Files (FE / BE / Worker)
-- `apps/web/src/widgets/portfolio-coin-detail/daily-trade-summary.tsx` — `localDayRange()`, `summarizeDay()`, `DailyTradeSummaryCard`.
-- `apps/web/src/widgets/portfolio-coin-detail/portfolio-coin-detail.tsx` — renders the card inside `pc-stat-grid`.
-- `apps/web/src/app/globals.css` — `.pc-stat-grid__full`.
+- `apps/web/src/widgets/portfolio-coin-detail/daily-trade-summary.tsx` — `localDayRange()`, `filterByDay()`, `summarizeSides()`, `DayFilterBar`, `TradeTotalsCards`.
+- `apps/web/src/widgets/portfolio-coin-detail/portfolio-coin-detail.tsx` — `dayFilter`/`now` state, filters the table, renders the bar + cards above the Transactions panel.
+- `apps/web/src/app/globals.css` — `.pc-day-totals` (2-card grid).
 - No API/worker changes — reuses the transactions already loaded by the page.

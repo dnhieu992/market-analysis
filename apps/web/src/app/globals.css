@@ -3575,8 +3575,11 @@ a {
 .pc-stat-grid__span2 {
   grid-column: span 2;
 }
-.pc-stat-grid__full {
-  grid-column: 1 / -1;
+.pc-day-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 1rem;
+  padding: 0.75rem 0 1rem;
 }
 @media (min-width: 860px) {
   /* 4 stat cards + 1 double-width card = 6 columns, all on one row. */

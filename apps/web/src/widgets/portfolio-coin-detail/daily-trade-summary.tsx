@@ -1,40 +1,42 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-
 import type { CoinTransaction } from '@web/shared/api/types';
 import { formatCryptoPrice } from '@web/shared/lib/format';
 import { isTransferTransaction } from '@web/shared/lib/transfer';
 
-/** Re-evaluate every minute so the day rolls over at local midnight without a reload. */
-const TICK_MS = 60 * 1000;
-
-export type DayKey = 'today' | 'yesterday';
+export type DayFilter = 'all' | 'today' | 'yesterday';
 export type SideSummary = { count: number; amount: number; value: number; avgPrice: number | null };
-export type DaySummary = { buy: SideSummary; sell: SideSummary; start: Date; end: Date };
 
-/** `[start, end)` of a calendar day in the browser's local timezone. */
-export function localDayRange(now: Date, day: DayKey): { start: Date; end: Date } {
+const DAY_FILTER_LABELS: Record<DayFilter, string> = { all: 'Tất cả', today: 'Hôm nay', yesterday: 'Hôm qua' };
+
+/** `[start, end)` of today / yesterday in the browser's local timezone. */
+export function localDayRange(now: Date, day: Exclude<DayFilter, 'all'>): { start: Date; end: Date } {
   const offset = day === 'today' ? 0 : -1;
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
   const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset + 1);
   return { start, end };
 }
 
-/**
- * Buy / sell totals for trades whose `transactedAt` falls on the given local calendar day.
- * Transfer legs are bookkeeping moves, not trades, so they are skipped.
- * `avgPrice` is volume-weighted: total USD value / total quantity.
- */
-export function summarizeDay(transactions: CoinTransaction[], now: Date, day: DayKey): DaySummary {
+/** Transactions whose `transactedAt` falls on the selected local day (all of them for `'all'`). */
+export function filterByDay<T extends { transactedAt: string }>(transactions: T[], day: DayFilter, now: Date | null): T[] {
+  if (day === 'all' || now == null) return transactions;
   const { start, end } = localDayRange(now, day);
   const from = start.getTime();
   const to = end.getTime();
+  return transactions.filter((tx) => {
+    const t = new Date(tx.transactedAt).getTime();
+    return t >= from && t < to;
+  });
+}
+
+/**
+ * Buy / sell totals. Transfer legs are bookkeeping moves, not trades, so they are skipped.
+ * `avgPrice` is volume-weighted: total USD value / total quantity.
+ */
+export function summarizeSides(transactions: CoinTransaction[]): { buy: SideSummary; sell: SideSummary } {
   const acc = { buy: { count: 0, amount: 0, value: 0 }, sell: { count: 0, amount: 0, value: 0 } };
   for (const tx of transactions) {
     if (isTransferTransaction(tx)) continue;
-    const t = new Date(tx.transactedAt).getTime();
-    if (t < from || t >= to) continue;
     const side = acc[tx.type];
     side.count += 1;
     side.amount += tx.amount;
@@ -44,7 +46,7 @@ export function summarizeDay(transactions: CoinTransaction[], now: Date, day: Da
     ...s,
     avgPrice: s.amount > 0 ? s.value / s.amount : null,
   });
-  return { buy: finish(acc.buy), sell: finish(acc.sell), start, end };
+  return { buy: finish(acc.buy), sell: finish(acc.sell) };
 }
 
 function formatUsd(value: number): string {
@@ -59,60 +61,46 @@ function formatDay(d: Date): string {
   return d.toLocaleDateString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-function SideBlock({ label, color, side, coinId }: { label: string; color: string; side: SideSummary; coinId: string }) {
+export function DayFilterBar({ value, now, onChange }: { value: DayFilter; now: Date | null; onChange: (day: DayFilter) => void }) {
   return (
-    <div style={{ minWidth: 0 }}>
-      <div style={{ fontSize: '0.8rem', fontWeight: 600, color }}>
-        {label} · {side.count} lệnh
-      </div>
-      <div style={{ fontSize: '1.2rem', fontWeight: 700, marginTop: '0.2rem' }}>{formatUsd(side.value)}</div>
-      <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>{formatCrypto(side.amount, coinId)}</div>
-      <div style={{ fontSize: '0.75rem', color: 'var(--muted)', marginTop: '0.15rem' }}>
-        Giá TB: <span style={{ color: 'var(--text, inherit)', fontWeight: 600 }}>{side.avgPrice != null ? formatCryptoPrice(side.avgPrice) : '—'}</span>
-      </div>
+    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', padding: '0.25rem 0 0' }}>
+      {(Object.keys(DAY_FILTER_LABELS) as DayFilter[]).map((day) => {
+        const active = value === day;
+        return (
+          <button
+            key={day}
+            type="button"
+            aria-pressed={active}
+            // Day boundaries need the browser clock/timezone, so wait for `now` on mount.
+            disabled={day !== 'all' && now == null}
+            onClick={() => onChange(day)}
+            style={{
+              padding: '0.3rem 0.85rem',
+              borderRadius: 999,
+              fontSize: '0.8rem',
+              cursor: 'pointer',
+              border: '1px solid var(--border)',
+              background: active ? 'var(--border)' : 'transparent',
+              color: active ? 'inherit' : 'var(--muted)',
+              fontWeight: active ? 600 : 500,
+            }}
+          >
+            {DAY_FILTER_LABELS[day]}
+          </button>
+        );
+      })}
+      {value !== 'all' && now != null && (
+        <span style={{ fontSize: '0.78rem', color: 'var(--muted)', marginLeft: '0.25rem' }}>
+          {formatDay(localDayRange(now, value).start)}
+        </span>
+      )}
     </div>
   );
 }
 
-function DayTab({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      style={{
-        padding: '0.2rem 0.7rem',
-        borderRadius: 999,
-        fontSize: '0.78rem',
-        cursor: 'pointer',
-        border: '1px solid var(--border)',
-        background: active ? 'var(--border)' : 'transparent',
-        color: active ? 'inherit' : 'var(--muted)',
-        fontWeight: active ? 600 : 500,
-      }}
-    >
-      {children}
-    </button>
-  );
-}
-
-export function DailyTradeSummaryCard({ transactions, coinId }: { transactions: CoinTransaction[]; coinId: string }) {
-  // `now` is set on mount (not during SSR): the local timezone is only known in the browser.
-  const [now, setNow] = useState<Date | null>(null);
-  const [day, setDay] = useState<DayKey>('today');
-  useEffect(() => {
-    setNow(new Date());
-    const id = setInterval(() => setNow(new Date()), TICK_MS);
-    return () => clearInterval(id);
-  }, []);
-
-  if (now == null) return null;
-  const { buy, sell, start } = summarizeDay(transactions, now, day);
-  const net = buy.value - sell.value;
-
+function TotalCard({ label, color, side, coinId }: { label: string; color: string; side: SideSummary; coinId: string }) {
   return (
     <div
-      className="pc-stat-grid__full"
       style={{
         background: 'var(--panel-bg, rgba(255,255,255,0.04))',
         border: '1px solid var(--border)',
@@ -121,25 +109,28 @@ export function DailyTradeSummaryCard({ transactions, coinId }: { transactions: 
         minWidth: 0,
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem 1rem', marginBottom: '0.75rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-          <DayTab active={day === 'today'} onClick={() => setDay('today')}>Hôm nay</DayTab>
-          <DayTab active={day === 'yesterday'} onClick={() => setDay('yesterday')}>Hôm qua</DayTab>
-          <span style={{ fontSize: '0.78rem', color: 'var(--muted)', marginLeft: '0.25rem' }}>{formatDay(start)}</span>
-        </div>
-        <span style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>{buy.count + sell.count} lệnh</span>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.8rem', marginBottom: '0.5rem' }}>
+        <span style={{ color, fontWeight: 600 }}>{label}</span>
+        <span style={{ color: 'var(--muted)' }}>{side.count} lệnh</span>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '1rem' }}>
-        <SideBlock label="Đã mua" color="#22c55e" side={buy} coinId={coinId} />
-        <SideBlock label="Đã bán" color="#ef4444" side={sell} coinId={coinId} />
-        <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--muted)' }}>Net (mua − bán)</div>
-          <div style={{ fontSize: '1.2rem', fontWeight: 700, marginTop: '0.2rem', color: net > 0 ? '#22c55e' : net < 0 ? '#ef4444' : undefined }}>
-            {net > 0 ? '+' : net < 0 ? '−' : ''}{formatUsd(Math.abs(net))}
-          </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>{formatCrypto(buy.amount - sell.amount, coinId)}</div>
-        </div>
+      <div style={{ fontSize: '1.35rem', fontWeight: 700 }}>{formatUsd(side.value)}</div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.25rem 1rem', marginTop: '0.35rem', fontSize: '0.8rem', color: 'var(--muted)' }}>
+        <span>{formatCrypto(side.amount, coinId)}</span>
+        <span>
+          Avg price: <span style={{ color: 'var(--text, inherit)', fontWeight: 600 }}>{side.avgPrice != null ? formatCryptoPrice(side.avgPrice) : '—'}</span>
+        </span>
       </div>
+    </div>
+  );
+}
+
+/** Total Buy / Total Sell cards for the (already day-filtered) transactions. */
+export function TradeTotalsCards({ transactions, coinId }: { transactions: CoinTransaction[]; coinId: string }) {
+  const { buy, sell } = summarizeSides(transactions);
+  return (
+    <div className="pc-day-totals">
+      <TotalCard label="Total Buy" color="#22c55e" side={buy} coinId={coinId} />
+      <TotalCard label="Total Sell" color="#ef4444" side={sell} coinId={coinId} />
     </div>
   );
 }
