@@ -10,7 +10,7 @@ import { isTransferTransaction } from '@web/shared/lib/transfer';
 import type { CoinTransaction, Holding, Portfolio } from '@web/shared/api/types';
 import { ChartIcon } from '@web/widgets/bitget/chart-icon';
 import { SetupChartDialog, FULL_CHART_TIMEFRAMES } from '@web/widgets/bitget/setup-chart-dialog';
-import { DayFilterBar, TradeTotalsCards, filterByDay, type DayFilter } from './daily-trade-summary';
+import { BuyDayExtremesCards, DayFilterBar, TradeTotalsCards, filterByDay, type DayFilter } from './daily-trade-summary';
 import { CoinChatDrawer } from '@web/widgets/coin-chat-drawer/coin-chat-drawer';
 import { CoinHistoryModal, currentCycleTransactions } from '@web/widgets/coin-history/coin-history-modal';
 
@@ -387,7 +387,8 @@ export function PortfolioCoinDetail({ portfolioId, coinId, holding, transactions
 
   const dayTransactions = filterByDay(transactions, dayFilter, now);
   // Totals cards only count the current open cycle — closed cycles live in History.
-  const cycleDayTransactions = filterByDay(currentCycleTransactions(transactions), dayFilter, now);
+  const cycleTransactions = currentCycleTransactions(transactions);
+  const cycleDayTransactions = filterByDay(cycleTransactions, dayFilter, now);
   const filteredTransactions = typeFilter === 'all'
     ? dayTransactions
     : dayTransactions.filter((tx) => tx.type === typeFilter);
@@ -540,6 +541,10 @@ export function PortfolioCoinDetail({ portfolioId, coinId, holding, transactions
           </div>
         )}
       </div>
+
+      {/* Biggest / smallest buy day of the current cycle — independent of the day filter.
+          Waits for mount: days are grouped in the browser's local timezone. */}
+      {now != null && <BuyDayExtremesCards transactions={cycleTransactions} coinId={coinId} />}
 
       {/* Day filter (Tất cả / Hôm nay / Hôm qua, local time) — drives the totals cards (current cycle only) and the table */}
       <DayFilterBar value={dayFilter} now={now} onChange={changeDayFilter} />

@@ -134,3 +134,76 @@ export function TradeTotalsCards({ transactions, coinId }: { transactions: CoinT
     </div>
   );
 }
+
+export type BuyDay = { date: Date; count: number; amount: number; value: number; avgPrice: number };
+
+/**
+ * Buy totals grouped by local calendar day (transfer legs skipped), and the days with the
+ * largest / smallest USD bought. On a tie the most recent day wins. `null`s when no buys.
+ */
+export function buyDayExtremes(transactions: CoinTransaction[]): { most: BuyDay | null; least: BuyDay | null } {
+  const byDay = new Map<string, BuyDay>();
+  for (const tx of transactions) {
+    if (tx.type !== 'buy' || isTransferTransaction(tx)) continue;
+    const t = new Date(tx.transactedAt);
+    const key = `${t.getFullYear()}-${t.getMonth()}-${t.getDate()}`;
+    const day = byDay.get(key) ?? { date: new Date(t.getFullYear(), t.getMonth(), t.getDate()), count: 0, amount: 0, value: 0, avgPrice: 0 };
+    day.count += 1;
+    day.amount += tx.amount;
+    day.value += tx.totalValue || tx.price * tx.amount;
+    byDay.set(key, day);
+  }
+  let most: BuyDay | null = null;
+  let least: BuyDay | null = null;
+  for (const day of byDay.values()) {
+    day.avgPrice = day.amount > 0 ? day.value / day.amount : 0;
+    const newer = (other: BuyDay) => day.date.getTime() > other.date.getTime();
+    if (!most || day.value > most.value || (day.value === most.value && newer(most))) most = day;
+    if (!least || day.value < least.value || (day.value === least.value && newer(least))) least = day;
+  }
+  return { most, least };
+}
+
+function BuyDayCard({ label, day, coinId }: { label: string; day: BuyDay | null; coinId: string }) {
+  return (
+    <div
+      style={{
+        background: 'var(--panel-bg, rgba(255,255,255,0.04))',
+        border: '1px solid var(--border)',
+        borderRadius: '12px',
+        padding: '1.25rem 1.5rem',
+        minWidth: 0,
+      }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.8rem', marginBottom: '0.5rem' }}>
+        <span style={{ color: '#22c55e', fontWeight: 600 }}>{label}</span>
+        <span style={{ color: 'var(--muted)' }}>{day ? `${day.count} lệnh` : ''}</span>
+      </div>
+      {day ? (
+        <>
+          <div style={{ fontSize: '0.85rem', color: 'var(--muted)', marginBottom: '0.15rem' }}>{formatDay(day.date)}</div>
+          <div style={{ fontSize: '1.35rem', fontWeight: 700 }}>{formatUsd(day.value)}</div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.25rem 1rem', marginTop: '0.35rem', fontSize: '0.8rem', color: 'var(--muted)' }}>
+            <span>{formatCrypto(day.amount, coinId)}</span>
+            <span>
+              Avg price: <span style={{ color: 'var(--text, inherit)', fontWeight: 600 }}>{formatCryptoPrice(day.avgPrice)}</span>
+            </span>
+          </div>
+        </>
+      ) : (
+        <div style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>Chưa có lệnh mua trong chu kỳ hiện tại.</div>
+      )}
+    </div>
+  );
+}
+
+/** Biggest / smallest buy day of the given (current-cycle) transactions — not day-filtered. */
+export function BuyDayExtremesCards({ transactions, coinId }: { transactions: CoinTransaction[]; coinId: string }) {
+  const { most, least } = buyDayExtremes(transactions);
+  return (
+    <div className="pc-day-totals">
+      <BuyDayCard label="Ngày mua nhiều nhất" day={most} coinId={coinId} />
+      <BuyDayCard label="Ngày mua ít nhất" day={least} coinId={coinId} />
+    </div>
+  );
+}

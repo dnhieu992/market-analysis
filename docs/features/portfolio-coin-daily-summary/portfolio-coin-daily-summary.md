@@ -6,6 +6,10 @@ A day filter on the portfolio coin detail page (`/portfolio/[id]/[coinId]`) — 
    (closed buy→sell-to-zero cycles are excluded; they are listed in History).
 2. The Transactions table below (combined with the existing Buy/Sell type chips).
 
+Above the filter, two more cards — **Ngày mua nhiều nhất** / **Ngày mua ít nhất** — show the
+local calendar day with the largest / smallest USD bought in the **current open cycle** (date,
+total USD, quantity, avg price, number of buy orders). They ignore the day filter; buys only.
+
 The top stat cards (Quantity, Avg. buy price, Basic Cost, Total P&L, Sold vs Remaining) are
 position-level and are **not** filtered.
 
@@ -24,7 +28,14 @@ position-level and are **not** filtered.
 5. The table applies the type chip on top of `dayTransactions`; changing either filter resets
    pagination to page 1.
 
+6. `BuyDayExtremesCards` gets the un-day-filtered `currentCycleTransactions(...)`;
+   `buyDayExtremes()` groups buys (transfer legs skipped) by local `y-m-d`, sums count / amount /
+   value, `avgPrice = value / amount`, and picks max / min by `value` (tie → most recent day).
+   Rendered only after mount (local timezone).
+
 ## Edge Cases
+- **Buy-day cards with no buys in the cycle** (closed position) — both show
+  "Chưa có lệnh mua trong chu kỳ hiện tại." With a single buy day, both cards show that day.
 - **No trades that day** — cards show 0 lệnh / $0.00 / Avg price "—"; table shows
   "No transactions today/yesterday." (or "No buy/sell transactions …" with a type chip on).
 - **Position fully sold (no open cycle)** — cards show zeros for every filter, matching History
@@ -37,7 +48,7 @@ position-level and are **not** filtered.
 - **DST** — boundaries built with `new Date(y, m, d)`, so 23h/25h days are handled.
 
 ## Related Files (FE / BE / Worker)
-- `apps/web/src/widgets/portfolio-coin-detail/daily-trade-summary.tsx` — `localDayRange()`, `filterByDay()`, `summarizeSides()`, `DayFilterBar`, `TradeTotalsCards`.
+- `apps/web/src/widgets/portfolio-coin-detail/daily-trade-summary.tsx` — `localDayRange()`, `filterByDay()`, `summarizeSides()`, `DayFilterBar`, `TradeTotalsCards`, `buyDayExtremes()`, `BuyDayExtremesCards`.
 - `apps/web/src/widgets/coin-history/coin-history-modal.tsx` — `currentCycleTransactions()` (shares cycle rules with `buildCyclesForCoin`).
 - `apps/web/src/widgets/portfolio-coin-detail/portfolio-coin-detail.tsx` — `dayFilter`/`now` state, filters the table, renders the bar + cards above the Transactions panel.
 - `apps/web/src/app/globals.css` — `.pc-day-totals` (2-card grid).
