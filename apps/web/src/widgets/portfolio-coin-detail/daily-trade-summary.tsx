@@ -5,7 +5,6 @@ import { formatCryptoPrice } from '@web/shared/lib/format';
 import { isTransferTransaction } from '@web/shared/lib/transfer';
 
 export type DayFilter = 'all' | 'today' | 'yesterday';
-export type SideSummary = { count: number; amount: number; value: number; avgPrice: number | null };
 
 const DAY_FILTER_LABELS: Record<DayFilter, string> = { all: 'Tất cả', today: 'Hôm nay', yesterday: 'Hôm qua' };
 
@@ -27,26 +26,6 @@ export function filterByDay<T extends { transactedAt: string }>(transactions: T[
     const t = new Date(tx.transactedAt).getTime();
     return t >= from && t < to;
   });
-}
-
-/**
- * Buy / sell totals. Transfer legs are bookkeeping moves, not trades, so they are skipped.
- * `avgPrice` is volume-weighted: total USD value / total quantity.
- */
-export function summarizeSides(transactions: CoinTransaction[]): { buy: SideSummary; sell: SideSummary } {
-  const acc = { buy: { count: 0, amount: 0, value: 0 }, sell: { count: 0, amount: 0, value: 0 } };
-  for (const tx of transactions) {
-    if (isTransferTransaction(tx)) continue;
-    const side = acc[tx.type];
-    side.count += 1;
-    side.amount += tx.amount;
-    side.value += tx.totalValue || tx.price * tx.amount;
-  }
-  const finish = (s: { count: number; amount: number; value: number }): SideSummary => ({
-    ...s,
-    avgPrice: s.amount > 0 ? s.value / s.amount : null,
-  });
-  return { buy: finish(acc.buy), sell: finish(acc.sell) };
 }
 
 function formatUsd(value: number): string {
@@ -89,43 +68,6 @@ export function DayFilterChips({ value, now, onChange }: { value: DayFilter; now
   );
 }
 
-function TotalCard({ label, color, side, coinId }: { label: string; color: string; side: SideSummary; coinId: string }) {
-  return (
-    <div
-      style={{
-        background: 'var(--panel-bg, rgba(255,255,255,0.04))',
-        border: '1px solid var(--border)',
-        borderRadius: '12px',
-        padding: '1.25rem 1.5rem',
-        minWidth: 0,
-      }}
-    >
-      <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.8rem', marginBottom: '0.5rem' }}>
-        <span style={{ color, fontWeight: 600 }}>{label}</span>
-        <span style={{ color: 'var(--muted)' }}>{side.count} lệnh</span>
-      </div>
-      <div style={{ fontSize: '1.35rem', fontWeight: 700 }}>{formatUsd(side.value)}</div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.25rem 1rem', marginTop: '0.35rem', fontSize: '0.8rem', color: 'var(--muted)' }}>
-        <span>{formatCrypto(side.amount, coinId)}</span>
-        <span>
-          Avg price: <span style={{ color: 'var(--text, inherit)', fontWeight: 600 }}>{side.avgPrice != null ? formatCryptoPrice(side.avgPrice) : '—'}</span>
-        </span>
-      </div>
-    </div>
-  );
-}
-
-/** Total Buy / Total Sell cards for the (already day-filtered) transactions. */
-export function TradeTotalsCards({ transactions, coinId }: { transactions: CoinTransaction[]; coinId: string }) {
-  const { buy, sell } = summarizeSides(transactions);
-  return (
-    <>
-      <TotalCard label="Total Buy" color="#22c55e" side={buy} coinId={coinId} />
-      <TotalCard label="Total Sell" color="#ef4444" side={sell} coinId={coinId} />
-    </>
-  );
-}
-
 export type BuyDay = { date: Date; count: number; amount: number; value: number; avgPrice: number };
 
 /**
@@ -155,7 +97,7 @@ export function buyDayExtremes(transactions: CoinTransaction[]): { most: BuyDay 
   return { most, least };
 }
 
-function BuyDayCard({ label, day, coinId }: { label: string; day: BuyDay | null; coinId: string }) {
+function BuyDayCard({ label, day, coinId, emptyText = 'Chưa có lệnh mua trong chu kỳ hiện tại.' }: { label: string; day: BuyDay | null; coinId: string; emptyText?: string }) {
   return (
     <div
       style={{
@@ -182,7 +124,7 @@ function BuyDayCard({ label, day, coinId }: { label: string; day: BuyDay | null;
           </div>
         </>
       ) : (
-        <div style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>Chưa có lệnh mua trong chu kỳ hiện tại.</div>
+        <div style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>{emptyText}</div>
       )}
     </div>
   );
@@ -197,4 +139,10 @@ export function BuyDayExtremesCards({ transactions, coinId }: { transactions: Co
       <BuyDayCard label="Ngày mua ít nhất" day={least} coinId={coinId} />
     </>
   );
+}
+
+/** Today's buys (local day) of the given (current-cycle) transactions, same layout as the buy-day cards. */
+export function TodayBuyCard({ transactions, coinId, now }: { transactions: CoinTransaction[]; coinId: string; now: Date }) {
+  const { most } = buyDayExtremes(filterByDay(transactions, 'today', now));
+  return <BuyDayCard label="Today Buy" day={most} coinId={coinId} emptyText="Hôm nay chưa có lệnh mua." />;
 }

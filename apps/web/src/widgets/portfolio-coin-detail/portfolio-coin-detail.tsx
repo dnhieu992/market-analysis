@@ -10,7 +10,7 @@ import { isTransferTransaction } from '@web/shared/lib/transfer';
 import type { CoinTransaction, Holding, Portfolio } from '@web/shared/api/types';
 import { ChartIcon } from '@web/widgets/bitget/chart-icon';
 import { SetupChartDialog, FULL_CHART_TIMEFRAMES } from '@web/widgets/bitget/setup-chart-dialog';
-import { BuyDayExtremesCards, DayFilterChips, TradeTotalsCards, filterByDay, type DayFilter } from './daily-trade-summary';
+import { BuyDayExtremesCards, DayFilterChips, TodayBuyCard, filterByDay, type DayFilter } from './daily-trade-summary';
 import { CoinChatDrawer } from '@web/widgets/coin-chat-drawer/coin-chat-drawer';
 import { CoinHistoryModal, currentCycleTransactions } from '@web/widgets/coin-history/coin-history-modal';
 
@@ -388,7 +388,6 @@ export function PortfolioCoinDetail({ portfolioId, coinId, holding, transactions
   const dayTransactions = filterByDay(transactions, dayFilter, now);
   // Totals cards only count the current open cycle — closed cycles live in History.
   const cycleTransactions = currentCycleTransactions(transactions);
-  const cycleDayTransactions = filterByDay(cycleTransactions, dayFilter, now);
   const filteredTransactions = typeFilter === 'all'
     ? dayTransactions
     : dayTransactions.filter((tx) => tx.type === typeFilter);
@@ -542,13 +541,14 @@ export function PortfolioCoinDetail({ portfolioId, coinId, holding, transactions
         )}
       </div>
 
-      {/* One row, current cycle only: Total Buy / Total Sell follow the Hôm nay / Hôm qua chips;
-          the biggest / smallest buy day cards ignore them. Buy-day cards wait for mount because
-          days are grouped in the browser's local timezone. */}
-      <div className="pc-day-totals">
-        <TradeTotalsCards transactions={cycleDayTransactions} coinId={coinId} />
-        {now != null && <BuyDayExtremesCards transactions={cycleTransactions} coinId={coinId} />}
-      </div>
+      {/* One row, current cycle only: today's buys + biggest / smallest buy day. They ignore the
+          Hôm nay / Hôm qua chips and wait for mount because days use the browser's local timezone. */}
+      {now != null && (
+        <div className="pc-day-totals">
+          <TodayBuyCard transactions={cycleTransactions} coinId={coinId} now={now} />
+          <BuyDayExtremesCards transactions={cycleTransactions} coinId={coinId} />
+        </div>
+      )}
 
       {/* Transactions */}
       <article className="panel">
